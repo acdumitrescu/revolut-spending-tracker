@@ -239,6 +239,8 @@ describe('phone copy on the IndexedDB store', () => {
     const { store } = createFakeStore({ backend, storageKey: LS_KEY });
     const mounted = mount(children, store);
     await screen.findByTestId('workspace');
+    // Let the effects of the loaded state run before the test changes the workspace.
+    await act(async () => {});
     return mounted;
   }
 

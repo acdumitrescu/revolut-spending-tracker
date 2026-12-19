@@ -11,6 +11,7 @@ import {
 import { APP_STATE_SCHEMA_VERSION, PersistedAppStateSchema } from '../lib/validation';
 import legacyInitial from './fixtures/synthetic-workspace-v0-initial.json';
 import currentV1 from './fixtures/synthetic-workspace-v1.json';
+import currentV2 from './fixtures/synthetic-workspace-v2.json';
 
 function deepFreeze(value) {
   if (value && typeof value === 'object') {
@@ -24,7 +25,7 @@ const frozenClone = (value) => deepFreeze(structuredClone(value));
 
 describe('the production chain', () => {
   it('is contiguous from 0 up to the current schema version', () => {
-    expect(APP_STATE_SCHEMA_VERSION).toBe(1);
+    expect(APP_STATE_SCHEMA_VERSION).toBe(2);
     expect(MIGRATIONS.map(({ from, to }) => [from, to])).toEqual(
       Array.from({ length: APP_STATE_SCHEMA_VERSION }, (_, from) => [from, from + 1]),
     );
@@ -94,7 +95,7 @@ describe('migrateState', () => {
   });
 
   it('returns a current-version state unchanged (same reference) and is idempotent', () => {
-    const current = frozenClone(currentV1);
+    const current = frozenClone(currentV2);
     expect(migrateState(current)).toBe(current);
     const once = migrateState(frozenClone(legacyInitial));
     expect(migrateState(once)).toBe(once);
@@ -108,7 +109,7 @@ describe('migrateState', () => {
   });
 
   it('refuses a newer schema version with a readable error', () => {
-    const newer = frozenClone({ ...currentV1, schemaVersion: APP_STATE_SCHEMA_VERSION + 98 });
+    const newer = frozenClone({ ...currentV2, schemaVersion: APP_STATE_SCHEMA_VERSION + 98 });
     let error;
     try {
       migrateState(newer);
@@ -148,38 +149,79 @@ describe('migrateState', () => {
   });
 });
 
-// TEST-ONLY. There is no schema version 2 in production. This proves the chain mechanism works
-// for a future bump: a pure step that renames a field, run after the real 0 -> 1 step.
-describe('example future migration (test-only v1 -> v2)', () => {
-  const exampleV1ToV2 = {
-    from: 1,
-    to: 2,
-    migrate: (state) => {
-      const { themeMode, ...data } = state.data;
-      return { ...state, schemaVersion: 2, data: { ...data, appearance: { theme: themeMode } } };
-    },
-  };
-  const options = { migrations: [...MIGRATIONS, exampleV1ToV2], currentVersion: 2 };
+describe('step 1 -> 2 (investments from Ledgerline)', () => {
+  const step = MIGRATIONS[1];
 
-  it('upgrades a v1 state through the extra step', () => {
-    const migrated = migrateState(frozenClone(currentV1), options);
+  it('adds the investment sections and derives holding kinds, keeping everything else', () => {
+    const raw = frozenClone(currentV1);
+    const migrated = step.migrate(raw);
     expect(migrated.schemaVersion).toBe(2);
-    expect(migrated.data.appearance).toEqual({ theme: currentV1.data.themeMode });
-    expect(migrated.data).not.toHaveProperty('themeMode');
-    expect(migrated.data.transactions).toEqual(currentV1.data.transactions);
+    expect(migrated.data).toMatchObject({
+      brokers: [],
+      investmentTransactions: [],
+      riskProfile: null,
+      allocationTarget: null,
+      lifePlan: null,
+      taxRules: null,
+      changeLog: [],
+    });
+    expect(migrated.data.transactions).toBe(raw.data.transactions);
+    expect(migrated.data.portfolioHoldings.map((h) => h.kind)).toEqual(['etf']);
+    expect(migrated.data.portfolioHoldings[0]).toMatchObject({
+      ...raw.data.portfolioHoldings[0],
+      annualRate: null,
+      maturityDate: null,
+      pensionPillar: null,
+      notes: '',
+    });
+    expect(PersistedAppStateSchema.safeParse(migrated).success).toBe(true);
   });
 
-  it('chains 0 -> 1 -> 2 for a legacy state', () => {
+  it('keeps investment data that is already there', () => {
+    const raw = frozenClone({
+      ...currentV1,
+      data: {
+        ...currentV1.data,
+        lifePlan: currentV2.data.lifePlan,
+        brokers: currentV2.data.brokers,
+      },
+    });
+    expect(step.migrate(raw).data.brokers).toEqual(currentV2.data.brokers);
+  });
+});
+
+// TEST-ONLY. There is no schema version 3 in production. This proves the chain mechanism works
+// for a future bump: a pure step that renames a field, run after the real steps.
+describe('example future migration (test-only v2 -> v3)', () => {
+  const exampleV2ToV3 = {
+    from: 2,
+    to: 3,
+    migrate: (state) => {
+      const { themeMode, ...data } = state.data;
+      return { ...state, schemaVersion: 3, data: { ...data, appearance: { theme: themeMode } } };
+    },
+  };
+  const options = { migrations: [...MIGRATIONS, exampleV2ToV3], currentVersion: 3 };
+
+  it('upgrades a v2 state through the extra step', () => {
+    const migrated = migrateState(frozenClone(currentV2), options);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.data.appearance).toEqual({ theme: currentV2.data.themeMode });
+    expect(migrated.data).not.toHaveProperty('themeMode');
+    expect(migrated.data.transactions).toEqual(currentV2.data.transactions);
+  });
+
+  it('chains 0 -> 1 -> 2 -> 3 for a legacy state', () => {
     const migrated = migrateState(frozenClone({ ...legacyInitial, themeMode: 'dark' }), options);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(3);
     expect(migrated.data.appearance).toEqual({ theme: 'dark' });
     expect(migrated.data.accounts).toEqual(legacyInitial.accounts);
   });
 
-  it('leaves a v2 state alone and refuses v3', () => {
-    const v2 = migrateState(frozenClone(currentV1), options);
-    expect(migrateState(v2, options)).toBe(v2);
-    expect(() => migrateState({ ...v2, schemaVersion: 3 }, options)).toThrow(
+  it('leaves a v3 state alone and refuses v4', () => {
+    const v3 = migrateState(frozenClone(currentV2), options);
+    expect(migrateState(v3, options)).toBe(v3);
+    expect(() => migrateState({ ...v3, schemaVersion: 4 }, options)).toThrow(
       NewerSchemaVersionError,
     );
   });

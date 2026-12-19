@@ -9,7 +9,7 @@ const createdDirectories = [];
 
 function sampleState() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: null,
     data: {
       transactions: [],
@@ -66,7 +66,7 @@ describe('private portable backups', () => {
       reason: 'manual',
       importBatchId: null,
     });
-    expect(parsed).toMatchObject({ schemaVersion: 1, exportedAt: now.getTime() });
+    expect(parsed).toMatchObject({ schemaVersion: 2, exportedAt: now.getTime() });
     expect(parsed.data.transactions).toEqual([]);
     expect(directoryMode).toBe(0o700);
     expect(fileMode).toBe(0o600);

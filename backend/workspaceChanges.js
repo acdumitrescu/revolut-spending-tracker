@@ -1,26 +1,10 @@
 import { z } from 'zod';
+import { AppDataSchema } from './appStateSchema.js';
 import { validateState } from './validateState.js';
-const fields = [
-  'subscriptions',
-  'carListings',
-  'moneyFlow',
-  'transactions',
-  'accounts',
-  'creditRecords',
-  'portfolioHoldings',
-  'budgets',
-  'goals',
-  'customVendors',
-  'baseCurrency',
-  'displayCurrency',
-  'themeMode',
-  'fxRates',
-  'fxUpdatedAt',
-  'fxSource',
-  'importMeta',
-  'syncInfo',
-  'lastUpdated',
-];
+// Every top-level workspace field may change. Derived from the schema so a new field can
+// never be saved locally but refused here (the client sends each field that differs).
+export const WORKSPACE_FIELDS = Object.freeze(Object.keys(AppDataSchema.shape));
+const fields = WORKSPACE_FIELDS;
 const schema = z
   .object({
     version: z.number().int().nonnegative(),

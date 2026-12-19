@@ -1,9 +1,26 @@
 import { z } from 'zod';
 import { ACCOUNT_GROUPS, suggestAccountGroup } from './accountGroups.js';
-import { BASE_CURRENCY, DEFAULT_FX_RATES, SUPPORTED_DISPLAY_CURRENCIES } from './stateConstants.js';
+import {
+  BASE_CURRENCY,
+  DEFAULT_FX_RATES,
+  HIDEABLE_FEATURES,
+  SUPPORTED_DISPLAY_CURRENCIES,
+} from './stateConstants.js';
+import {
+  AllocationTargetSchema,
+  BrokerSchema,
+  ChangeEntrySchema,
+  HOLDING_KINDS,
+  InvestmentTransactionSchema,
+  LifePlanSchema,
+  MARKET_HOLDING_KINDS,
+  RiskProfileSchema,
+  TaxRulesSchema,
+  kindFromAssetClass,
+} from './wealthSchema.js';
 
 export const THEME_MODES = ['light', 'dark'];
-export const APP_STATE_SCHEMA_VERSION = 1;
+export const APP_STATE_SCHEMA_VERSION = 2;
 
 export const TransactionSchema = z.object({
   date: z.string().min(1),
@@ -156,22 +173,40 @@ export const GoalSchema = z.object({
     .optional(),
 });
 
-export const PortfolioHoldingSchema = z.object({
-  id: z.string().min(1),
-  broker: z.string().optional(),
-  account: z.string().optional(),
-  accountCurrency: z.enum(SUPPORTED_DISPLAY_CURRENCIES).optional(),
-  ticker: z.string().min(1),
-  name: z.string().min(1),
-  assetClass: z.string().min(1),
-  quantity: z.number().positive(),
-  avgCost: z.number().nonnegative(),
-  currency: z.enum(SUPPORTED_DISPLAY_CURRENCIES).optional().default(BASE_CURRENCY),
-  currentPrice: z.number().nonnegative(),
-  quoteSymbol: z.string().max(32).optional(),
-  priceSource: z.enum(['manual', 'yahoo']).optional().default('manual'),
-  priceUpdatedAt: z.number().nonnegative().nullable().optional(),
-});
+export const PortfolioHoldingSchema = z
+  .object({
+    id: z.string().min(1),
+    broker: z.string().optional(),
+    account: z.string().optional(),
+    accountCurrency: z.enum(SUPPORTED_DISPLAY_CURRENCIES).optional(),
+    /** Required for market kinds (stock, ETF, fund, crypto); empty for deposits, pensions etc. */
+    ticker: z.string().trim().max(32).default(''),
+    name: z.string().min(1),
+    assetClass: z.string().min(1),
+    /** What the holding is; derived from assetClass when missing (schema v2). */
+    kind: z.enum(HOLDING_KINDS).optional(),
+    /** Coupon or deposit rate, or expected yield, as a ratio (0.065 = 6.5%). */
+    annualRate: z.number().finite().min(-1).max(5).nullable().default(null),
+    maturityDate: z.iso.date().nullable().default(null),
+    pensionPillar: z.enum(['II', 'III']).nullable().default(null),
+    notes: z.string().max(2000).default(''),
+    /** 'xtb' when rebuilt from imported XTB trades, so a re-import updates it in place. */
+    source: z.enum(['manual', 'xtb']).optional(),
+    quantity: z.number().positive(),
+    avgCost: z.number().nonnegative(),
+    currency: z.enum(SUPPORTED_DISPLAY_CURRENCIES).optional().default(BASE_CURRENCY),
+    currentPrice: z.number().nonnegative(),
+    quoteSymbol: z.string().max(32).optional(),
+    priceSource: z.enum(['manual', 'yahoo']).optional().default('manual'),
+    priceUpdatedAt: z.number().nonnegative().nullable().optional(),
+  })
+  .transform((holding) =>
+    holding.kind ? holding : { ...holding, kind: kindFromAssetClass(holding.assetClass) },
+  )
+  .refine((holding) => !MARKET_HOLDING_KINDS.includes(holding.kind) || holding.ticker !== '', {
+    message: 'Shares, ETFs, funds and crypto need a ticker',
+    path: ['ticker'],
+  });
 
 const CreditDateSchema = z.union([z.literal(''), z.iso.date()]).default('');
 export const CardPurchaseSchema = z
@@ -333,13 +368,25 @@ export const BrdLedgerSchema = z
     (ledger) => new Set(ledger.imports.map((row) => row.id)).size === ledger.imports.length,
     'Duplicate BRD import',
   );
+// A monthly income figure typed by hand. It wins over recorded receipts and BRD credits.
+export const IncomeOverrideSchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  currency: z.enum(SUPPORTED_DISPLAY_CURRENCIES),
+  amountMinor: z.number().int().min(0).max(1e12),
+  note: z.string().max(500).default(''),
+});
 export const MoneyFlowSchema = z
   .object({
     brd: BrdLedgerSchema.optional(),
     incomes: z.array(IncomeRecordSchema).max(10000).default([]),
     transfers: z.array(AllocationRecordSchema).max(50000).default([]),
+    // Optional so states that never used it stay byte-for-byte the same.
+    incomeOverrides: z.array(IncomeOverrideSchema).max(2400).optional(),
   })
   .superRefine((flow, ctx) => {
+    const overrideKeys = (flow.incomeOverrides || []).map((row) => `${row.month}:${row.currency}`);
+    if (new Set(overrideKeys).size !== overrideKeys.length)
+      ctx.addIssue({ code: 'custom', message: 'Duplicate monthly income figure' });
     for (const rows of [flow.incomes, flow.transfers]) {
       if (new Set(rows.map((row) => row.id)).size !== rows.length)
         ctx.addIssue({ code: 'custom', message: 'Duplicate income or allocation ID' });
@@ -426,11 +473,25 @@ export const AppDataSchema = z.object({
   accounts: z.array(AccountSchema),
   creditRecords: z.array(CreditRecordSchema).optional().default([]),
   portfolioHoldings: z.array(PortfolioHoldingSchema).optional().default([]),
+  // Investments (schema v2, from Ledgerline).
+  brokers: z.array(BrokerSchema).max(100).optional().default([]),
+  investmentTransactions: z.array(InvestmentTransactionSchema).max(100000).optional().default([]),
+  riskProfile: RiskProfileSchema.nullable().optional().default(null),
+  allocationTarget: AllocationTargetSchema.nullable().optional().default(null),
+  lifePlan: LifePlanSchema.nullable().optional().default(null),
+  taxRules: TaxRulesSchema.nullable().optional().default(null),
+  changeLog: z.array(ChangeEntrySchema).max(500).optional().default([]),
   budgets: z.record(z.string(), z.record(z.string(), z.number())).optional().default({}),
   goals: z.array(GoalSchema).optional().default([]),
   baseCurrency: z.string().optional().default(BASE_CURRENCY),
   displayCurrency: z.enum(SUPPORTED_DISPLAY_CURRENCIES).optional().default(BASE_CURRENCY),
   themeMode: z.enum(THEME_MODES).optional().default('dark'),
+  /** Menu items left out of the navigation; the pages still open from a direct link. */
+  hiddenFeatures: z
+    .array(z.enum(HIDEABLE_FEATURES))
+    .max(HIDEABLE_FEATURES.length)
+    .optional()
+    .default(HIDEABLE_FEATURES),
   fxRates: z
     .object({
       EUR: z.number().positive(),
@@ -514,11 +575,19 @@ export function sanitizeAppData(raw) {
     carListings: [],
     moneyFlow: { incomes: [], transfers: [] },
     portfolioHoldings: [],
+    brokers: [],
+    investmentTransactions: [],
+    riskProfile: null,
+    allocationTarget: null,
+    lifePlan: null,
+    taxRules: null,
+    changeLog: [],
     budgets: {},
     goals: [],
     baseCurrency: BASE_CURRENCY,
     displayCurrency: BASE_CURRENCY,
     themeMode: 'dark',
+    hiddenFeatures: [...HIDEABLE_FEATURES],
     fxRates: DEFAULT_FX_RATES,
     fxUpdatedAt: null,
     fxSource: 'manual-default',
@@ -580,6 +649,28 @@ export function sanitizeAppData(raw) {
         .filter((result) => result.success)
         .map((result) => result.data);
     }
+    const keepValid = (schema, list) =>
+      list
+        .map((item) => schema.safeParse(item))
+        .filter((result) => result.success)
+        .map((result) => result.data);
+    if (Array.isArray(raw.brokers)) fallback.brokers = keepValid(BrokerSchema, raw.brokers);
+    if (Array.isArray(raw.investmentTransactions))
+      fallback.investmentTransactions = keepValid(
+        InvestmentTransactionSchema,
+        raw.investmentTransactions,
+      );
+    if (Array.isArray(raw.changeLog))
+      fallback.changeLog = keepValid(ChangeEntrySchema, raw.changeLog);
+    for (const [key, schema] of [
+      ['riskProfile', RiskProfileSchema],
+      ['allocationTarget', AllocationTargetSchema],
+      ['lifePlan', LifePlanSchema],
+      ['taxRules', TaxRulesSchema],
+    ]) {
+      const result = schema.safeParse(raw[key]);
+      fallback[key] = result.success ? result.data : null;
+    }
     if (Array.isArray(raw.goals)) {
       fallback.goals = raw.goals.filter((goal) => GoalSchema.safeParse(goal).success);
     }
@@ -638,6 +729,9 @@ export function sanitizeAppData(raw) {
       typeof raw.fxSource === 'string' && raw.fxSource.trim()
         ? raw.fxSource.trim()
         : 'manual-default';
+    fallback.hiddenFeatures = Array.isArray(raw.hiddenFeatures)
+      ? [...new Set(raw.hiddenFeatures.filter((id) => HIDEABLE_FEATURES.includes(id)))]
+      : [...HIDEABLE_FEATURES];
     if (raw.importMeta && typeof raw.importMeta === 'object') {
       const latestSummaryResult = ImportSummaryRecordSchema.safeParse(raw.importMeta.latestSummary);
       fallback.importMeta = {

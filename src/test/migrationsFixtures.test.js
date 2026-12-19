@@ -12,13 +12,16 @@ import {
 import legacyInitial from './fixtures/synthetic-workspace-v0-initial.json';
 import legacyFx from './fixtures/synthetic-workspace-v0-fx.json';
 import currentV1 from './fixtures/synthetic-workspace-v1.json';
+import currentV2 from './fixtures/synthetic-workspace-v2.json';
 
 // Version 0 = no `schemaVersion` (bare AppData, before commit 61645f3), in its two released
-// shapes: the first public release and the FX/multicurrency release. Version 1 = current.
+// shapes: the first public release and the FX/multicurrency release. Version 1 = before the
+// investment sections (Plan 5). Version 2 = current.
 const FIXTURES = [
   { name: 'v0 initial release', version: 0, raw: legacyInitial, data: legacyInitial },
   { name: 'v0 fx release', version: 0, raw: legacyFx, data: legacyFx },
-  { name: 'v1 current', version: 1, raw: currentV1, data: currentV1.data },
+  { name: 'v1', version: 1, raw: currentV1, data: currentV1.data },
+  { name: 'v2 current', version: 2, raw: currentV2, data: currentV2.data },
 ];
 
 function storageWith(value) {
@@ -90,7 +93,7 @@ describe('legacy (v0) fixtures', () => {
     (raw) => {
       // The pre-framework legacy branch of sanitizePersistedAppState, inlined.
       expect(sanitizePersistedAppState(structuredClone(raw))).toEqual({
-        schemaVersion: 1,
+        schemaVersion: APP_STATE_SCHEMA_VERSION,
         exportedAt: null,
         data: sanitizeAppData(structuredClone(raw)),
       });
@@ -122,7 +125,18 @@ describe('legacy (v0) fixtures', () => {
 });
 
 describe('v1 fixture', () => {
-  it('round-trips byte for byte', () => {
-    expect(sanitizePersistedAppState(structuredClone(currentV1))).toEqual(currentV1);
+  it('upgrades to v2 with empty investment sections and holding kinds', () => {
+    const loaded = sanitizePersistedAppState(structuredClone(currentV1));
+    expect(loaded.schemaVersion).toBe(2);
+    expect(loaded.data.investmentTransactions).toEqual([]);
+    expect(loaded.data.portfolioHoldings.map((h) => h.kind)).toEqual(['etf']);
+  });
+});
+
+describe('v2 fixture', () => {
+  it('round-trips byte for byte, including investments', () => {
+    expect(sanitizePersistedAppState(structuredClone(currentV2))).toEqual(currentV2);
+    expect(currentV2.data.investmentTransactions).toHaveLength(1);
+    expect(currentV2.data.portfolioHoldings.map((h) => h.kind)).toEqual(['etf', 'bond']);
   });
 });

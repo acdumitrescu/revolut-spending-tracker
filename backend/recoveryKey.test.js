@@ -27,7 +27,7 @@ describe('password manager recovery', () => {
     const key = randomBytes(32);
     try {
       const data = PersistedAppStateSchema.parse({
-        schemaVersion: 1,
+        schemaVersion: 2,
         data: {
           transactions: [],
           customVendors: {},

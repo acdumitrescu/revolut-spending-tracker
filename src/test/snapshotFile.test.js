@@ -74,8 +74,8 @@ describe('snapshot round trip', () => {
     expect(meta).toMatchObject({
       createdAt: '2026-11-16T09:30:00.000Z',
       source: 'Synthetic Mac',
-      schemaVersion: 1,
-      writtenSchemaVersion: 1,
+      schemaVersion: 2,
+      writtenSchemaVersion: 2,
       formatVersion: SNAPSHOT_FORMAT_VERSION,
       compressed: true,
       kdf: { id: 1, iterations: FAST },
@@ -88,6 +88,7 @@ describe('snapshot round trip', () => {
       subscriptions: currentV1.data.subscriptions.length,
       creditRecords: currentV1.data.creditRecords.length,
       portfolioHoldings: currentV1.data.portfolioHoldings.length,
+      investmentTransactions: 0,
       incomes: 0,
       transfers: 0,
       carListings: 1,
@@ -101,8 +102,8 @@ describe('snapshot round trip', () => {
   it('upgrades a legacy (unversioned) workspace before writing it', async () => {
     const file = await make({ appState: structuredClone(currentV1.data) });
     const { appState, meta } = await readSnapshot(file, PASSWORD);
-    expect(appState.schemaVersion).toBe(1);
-    expect(meta.writtenSchemaVersion).toBe(1);
+    expect(appState.schemaVersion).toBe(2);
+    expect(meta.writtenSchemaVersion).toBe(2);
     expect(appState.data.transactions).toHaveLength(4);
   });
 

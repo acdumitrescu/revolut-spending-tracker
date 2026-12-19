@@ -310,6 +310,7 @@ export function summarizeAppState(persistedState) {
     subscriptions: count(data.subscriptions),
     creditRecords: count(data.creditRecords),
     portfolioHoldings: count(data.portfolioHoldings),
+    investmentTransactions: count(data.investmentTransactions),
     incomes: count(data.moneyFlow?.incomes),
     transfers: count(data.moneyFlow?.transfers),
     carListings: count(data.carListings),

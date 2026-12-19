@@ -19,7 +19,7 @@ describe('persistence', () => {
 
     const result = loadLocalAppState('key', storage);
     expect(result.issues).toContain('corrupted-local-state');
-    expect(result.persistedState.schemaVersion).toBe(1);
+    expect(result.persistedState.schemaVersion).toBe(2);
   });
 
   it('saves and clears the versioned local state contract', () => {
@@ -90,7 +90,7 @@ describe('persistence', () => {
       }),
     );
 
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(parsed.data.displayCurrency).toBe('RON');
   });
 
@@ -99,7 +99,7 @@ describe('persistence', () => {
     const text = serializeBackupState(persisted);
     const parsed = JSON.parse(text);
 
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(typeof parsed.exportedAt).toBe('number');
     expect(parsed.data).toBeTruthy();
   });
