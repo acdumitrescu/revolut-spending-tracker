@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { validateState } from './validateState.js';
+import { APP_STATE_SCHEMA_VERSION } from './appStateSchema.js';
 
 const BACKUP_REASONS = new Set(['import', 'manual']);
 
@@ -17,7 +18,9 @@ function validatePortableState(data, maxPayloadBytes) {
     throw httpError('Request body must include a data object');
   }
   if (
-    data.schemaVersion !== 1 ||
+    !Number.isSafeInteger(data.schemaVersion) ||
+    data.schemaVersion < 1 ||
+    data.schemaVersion > APP_STATE_SCHEMA_VERSION ||
     !data.data ||
     typeof data.data !== 'object' ||
     Array.isArray(data.data)

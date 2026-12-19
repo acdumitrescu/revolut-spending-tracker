@@ -27,7 +27,7 @@ it.skipIf(process.platform !== 'darwin')(
       { mode: 0o700 },
     );
     const state = PersistedAppStateSchema.parse({
-      schemaVersion: 1,
+      schemaVersion: 2,
       data: { transactions: [], accounts: [], customVendors: {}, lastUpdated: 1 },
     });
     const moneyFlow = {

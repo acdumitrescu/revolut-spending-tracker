@@ -4,7 +4,7 @@ import { applyWorkspaceChanges } from './workspaceChanges.js';
 import { PersistedAppStateSchema } from './appStateSchema.js';
 
 const state = PersistedAppStateSchema.parse({
-  schemaVersion: 1,
+  schemaVersion: 2,
   data: { transactions: [], accounts: [], customVendors: {}, lastUpdated: 1 },
 });
 const current = { version: 3, data: state };
@@ -78,5 +78,49 @@ describe('applyWorkspaceChanges', () => {
         }),
       ),
     ).not.toBeNull();
+  });
+});
+
+describe('older stored workspaces', () => {
+  it('upgrades a v1 envelope when a change is applied to it', () => {
+    const v1 = {
+      version: 1,
+      data: {
+        schemaVersion: 1,
+        exportedAt: null,
+        data: {
+          ...structuredClone(state.data),
+          portfolioHoldings: [
+            {
+              id: 'h1',
+              ticker: 'VWCE',
+              name: 'Synthetic World ETF',
+              assetClass: 'ETF',
+              quantity: 2,
+              avgCost: 100,
+              currentPrice: 110,
+            },
+          ],
+        },
+      },
+    };
+    for (const key of [
+      'brokers',
+      'investmentTransactions',
+      'riskProfile',
+      'allocationTarget',
+      'lifePlan',
+      'taxRules',
+      'changeLog',
+    ])
+      delete v1.data.data[key];
+    const next = applyWorkspaceChanges(v1, {
+      version: 1,
+      changes: [{ field: 'themeMode', value: 'light' }],
+    });
+    expect(next.schemaVersion).toBe(2);
+    expect(next.data.themeMode).toBe('light');
+    expect(next.data.investmentTransactions).toEqual([]);
+    expect(next.data.portfolioHoldings[0]).toMatchObject({ kind: 'etf', annualRate: null });
   });
 });

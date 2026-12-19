@@ -14,7 +14,7 @@ describe('appReducer', () => {
 
   it('wraps state in the versioned persisted contract', () => {
     const persisted = createPersistedAppState();
-    expect(persisted.schemaVersion).toBe(1);
+    expect(persisted.schemaVersion).toBe(2);
     expect(persisted.data.displayCurrency).toBe('RON');
   });
 
@@ -373,14 +373,15 @@ describe('appReducer', () => {
       priceSource: 'manual',
     };
     const added = appReducer(base, { type: 'upsert_portfolio_holding', holding });
-    expect(added.data.portfolioHoldings).toEqual([holding]);
+    expect(added.data.portfolioHoldings).toEqual([expect.objectContaining(holding)]);
+    expect(added.data.portfolioHoldings[0]).toMatchObject({ kind: 'stock', annualRate: null });
 
     const updatedHolding = { ...holding, currentPrice: 15 };
     const updated = appReducer(added, {
       type: 'upsert_portfolio_holding',
       holding: updatedHolding,
     });
-    expect(updated.data.portfolioHoldings).toEqual([updatedHolding]);
+    expect(updated.data.portfolioHoldings).toEqual([expect.objectContaining(updatedHolding)]);
 
     const removed = appReducer(updated, {
       type: 'remove_portfolio_holding',

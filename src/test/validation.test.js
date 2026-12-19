@@ -85,7 +85,7 @@ describe('PersistedAppStateSchema', () => {
   it('validates the versioned persisted contract', () => {
     expect(
       PersistedAppStateSchema.safeParse({
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: null,
         data: sanitizeAppData({
           transactions: [],
@@ -125,6 +125,14 @@ describe('sanitizeAppData', () => {
       creditRecords: [],
       subscriptions: [],
       carListings: [],
+      hiddenFeatures: ['forecast', 'rent', 'car-lease'],
+      brokers: [],
+      investmentTransactions: [],
+      riskProfile: null,
+      allocationTarget: null,
+      lifePlan: null,
+      taxRules: null,
+      changeLog: [],
     });
   });
 
@@ -399,7 +407,7 @@ describe('sanitizeAppData', () => {
       lastUpdated: null,
     });
 
-    expect(result.schemaVersion).toBe(1);
+    expect(result.schemaVersion).toBe(2);
     expect(result.data.displayCurrency).toBe('RON');
   });
 });

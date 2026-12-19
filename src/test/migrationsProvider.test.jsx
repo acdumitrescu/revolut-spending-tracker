@@ -52,7 +52,7 @@ describe('localStorage (client-only mode)', () => {
     const store = memoryLocalStorage({ [LS_KEY]: JSON.stringify(legacyInitial) });
     const { ctx } = renderApp();
     expect(ctx.current.runtimeIssues).toEqual([]);
-    expect(ctx.current.persistedState.schemaVersion).toBe(1);
+    expect(ctx.current.persistedState.schemaVersion).toBe(2);
     expect(ctx.current.data.transactions.map((row) => row.amt)).toEqual(
       legacyInitial.transactions.map((row) => row.amt),
     );
@@ -69,7 +69,7 @@ describe('localStorage (client-only mode)', () => {
     expect(ctx.current.data.transactions).toEqual([]);
     expect(errorSpy).toHaveBeenCalledWith(
       'Saved workspace uses a newer schema version:',
-      expect.stringMatching(/data format 99; this app reads up to 1/),
+      expect.stringMatching(/data format 99; this app reads up to 2/),
     );
 
     act(() => ctx.current.addAccount('Fake Later', 'RON'));

@@ -9,6 +9,7 @@
 // append a `{ from: N, to: N + 1, migrate }` step here, and add a
 // `src/test/fixtures/synthetic-workspace-v<N+1>.json` fixture with a load test.
 import { APP_STATE_SCHEMA_VERSION } from '../../backend/appStateSchema.js';
+import { VERSIONED_MIGRATIONS } from '../../backend/schemaMigrations.js';
 
 export const NEWER_SCHEMA_VERSION_MESSAGE =
   'Your saved workspace was written by a newer version of SimpleSafeBanking. It was left untouched and nothing will be saved over it. Update SimpleSafeBanking to open it.';
@@ -43,7 +44,10 @@ function legacyToV1(raw) {
 }
 
 /** Ordered steps. `from` must be contiguous from 0 up to APP_STATE_SCHEMA_VERSION - 1. */
-export const MIGRATIONS = Object.freeze([Object.freeze({ from: 0, to: 1, migrate: legacyToV1 })]);
+export const MIGRATIONS = Object.freeze([
+  Object.freeze({ from: 0, to: 1, migrate: legacyToV1 }),
+  ...VERSIONED_MIGRATIONS,
+]);
 
 /**
  * 0 for a legacy (unversioned) object, the integer version for a versioned one, or null when the

@@ -10,7 +10,7 @@ import { PersistedAppStateSchema } from './appStateSchema.js';
 
 function state() {
   return PersistedAppStateSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: 2,
     data: {
       transactions: [
         {

@@ -31,7 +31,7 @@ it('keeps trusted development sessions alive beyond idle and maximum age but sti
 });
 const state = () =>
   PersistedAppStateSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: 2,
     data: {
       transactions: [],
       accounts: [

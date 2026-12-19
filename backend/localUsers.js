@@ -6,7 +6,8 @@ import { openEncryptedStore } from './encryptedStore.js';
 import { protectRecoveryKey, unlockRecoveryKey } from './passwordRecovery.js';
 import { createEncryptedBackup, stateDigest } from './encryptedBackups.js';
 import { verifyRecoveryBackup } from './recoveryKey.js';
-import { PersistedAppStateSchema } from './appStateSchema.js';
+import { APP_STATE_SCHEMA_VERSION, PersistedAppStateSchema } from './appStateSchema.js';
+import { validateState } from './validateState.js';
 
 export const USER_IDLE_MS = 15 * 60 * 1000;
 const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
@@ -201,7 +202,7 @@ export async function createLocalUsers({
           const data =
             legacy?.data ||
             PersistedAppStateSchema.parse({
-              schemaVersion: 1,
+              schemaVersion: APP_STATE_SCHEMA_VERSION,
               data: { accounts: [], transactions: [], customVendors: {}, lastUpdated: 1 },
             });
           await fs.mkdir(userDir(id), { mode: 0o700 });
@@ -215,7 +216,8 @@ export async function createLocalUsers({
           if (legacy?.observations)
             await store.putDocument('vendor-observations', legacy.observations);
           await store.integrity();
-          const normalized = PersistedAppStateSchema.parse(data);
+          // validateState also upgrades an older legacy workspace to the current version.
+          const normalized = validateState(data);
           if (stateDigest((await store.read()).data) !== stateDigest(normalized))
             throw new Error('Migration verification failed');
           // Verify a separate encrypted backup before the registry activates this user.

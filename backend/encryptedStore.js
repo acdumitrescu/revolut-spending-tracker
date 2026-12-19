@@ -3,6 +3,8 @@ import { Buffer } from 'node:buffer';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { validateState } from './validateState.js';
+import { APP_STATE_SCHEMA_VERSION } from './appStateSchema.js';
+import { upgradeEnvelope } from './schemaMigrations.js';
 
 const SCHEMA = `
 CREATE TABLE metadata (id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL CHECK(version>=0), updated_at TEXT, envelope TEXT NOT NULL) STRICT;
@@ -143,7 +145,12 @@ export async function openEncryptedStore({ filename, key, create = false }) {
     // Preserve empty month keys using the envelope; populate exact values here.
     for (const row of await all('SELECT * FROM budgets'))
       data.budgets[row.month][row.category] = row.amount_minor / 100;
-    return { data: envelope, version: meta.version, updatedAt: meta.updated_at };
+    // Workspaces stored by an older version are handed out in the current shape.
+    return {
+      data: upgradeEnvelope(envelope, APP_STATE_SCHEMA_VERSION),
+      version: meta.version,
+      updatedAt: meta.updated_at,
+    };
   };
   return {
     getDocument: (name) =>
