@@ -19,7 +19,7 @@ describe('persistence', () => {
 
     const result = loadLocalAppState('key', storage);
     expect(result.issues).toContain('corrupted-local-state');
-    expect(result.persistedState.schemaVersion).toBe(1);
+    expect(result.persistedState.schemaVersion).toBe(2);
   });
 
   it('saves and clears the versioned local state contract', () => {
@@ -48,17 +48,19 @@ describe('persistence', () => {
     };
     const persisted = createPersistedAppState({
       ...createPersistedAppState().data,
-      transactions: [{
-        date: '2026-06-01',
-        desc: 'Synthetic Merchant Location',
-        cat: 'Other',
-        sub: '',
-        amt: -20,
-        flow: 'Debit',
-        type: 'Card Payment',
-        ym: '2026-06',
-        currency: 'RON',
-      }],
+      transactions: [
+        {
+          date: '2026-06-01',
+          desc: 'Synthetic Merchant Location',
+          cat: 'Other',
+          sub: '',
+          amt: -20,
+          flow: 'Debit',
+          type: 'Card Payment',
+          ym: '2026-06',
+          currency: 'RON',
+        },
+      ],
       customVendors: {
         'Synthetic Merchant': ['Shopping', 'General'],
       },
@@ -68,7 +70,7 @@ describe('persistence', () => {
     const reloaded = loadLocalAppState('key', storage).persistedState;
     const [resolved] = resolveTransactionCategories(
       reloaded.data.transactions,
-      reloaded.data.customVendors
+      reloaded.data.customVendors,
     );
 
     expect(reloaded.data.customVendors).toEqual(persisted.data.customVendors);
@@ -77,16 +79,18 @@ describe('persistence', () => {
   });
 
   it('parses legacy raw backups and upgrades them into the versioned contract', () => {
-    const parsed = parseImportedAppState(JSON.stringify({
-      transactions: [],
-      customVendors: {},
-      accounts: [],
-      budgets: {},
-      goals: [],
-      lastUpdated: null,
-    }));
+    const parsed = parseImportedAppState(
+      JSON.stringify({
+        transactions: [],
+        customVendors: {},
+        accounts: [],
+        budgets: {},
+        goals: [],
+        lastUpdated: null,
+      }),
+    );
 
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(parsed.data.displayCurrency).toBe('RON');
   });
 
@@ -95,7 +99,7 @@ describe('persistence', () => {
     const text = serializeBackupState(persisted);
     const parsed = JSON.parse(text);
 
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(typeof parsed.exportedAt).toBe('number');
     expect(parsed.data).toBeTruthy();
   });

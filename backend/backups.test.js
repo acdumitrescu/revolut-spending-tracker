@@ -9,7 +9,7 @@ const createdDirectories = [];
 
 function sampleState() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: null,
     data: {
       transactions: [],
@@ -66,7 +66,7 @@ describe('private portable backups', () => {
       reason: 'manual',
       importBatchId: null,
     });
-    expect(parsed).toMatchObject({ schemaVersion: 1, exportedAt: now.getTime() });
+    expect(parsed).toMatchObject({ schemaVersion: 2, exportedAt: now.getTime() });
     expect(parsed.data.transactions).toEqual([]);
     expect(directoryMode).toBe(0o700);
     expect(fileMode).toBe(0o600);
@@ -98,19 +98,35 @@ describe('private portable backups', () => {
   it('rejects unversioned state and unsafe import batch identifiers', async () => {
     const backupDir = await createBackupDirectory();
 
-    await expect(writePortableBackup({
-      backupDir,
-      data: { data: { transactions: [], accounts: [] } },
-      reason: 'manual',
-      maxPayloadBytes: 1024 * 1024,
-    })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      writePortableBackup({
+        backupDir,
+        data: { data: { transactions: [], accounts: [] } },
+        reason: 'manual',
+        maxPayloadBytes: 1024 * 1024,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
 
-    await expect(writePortableBackup({
-      backupDir,
-      data: sampleState(),
-      reason: 'import',
-      importBatchId: '../../private-data',
-      maxPayloadBytes: 1024 * 1024,
-    })).rejects.toMatchObject({ status: 400 });
+    await expect(
+      writePortableBackup({
+        backupDir,
+        data: sampleState(),
+        reason: 'import',
+        importBatchId: '../../private-data',
+        maxPayloadBytes: 1024 * 1024,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('backupPath', () => {
+  it('keeps backup files inside the backup folder', async () => {
+    const { backupPath } = await import('./encryptedBackups.js');
+    expect(backupPath('/tmp/ssb-backups', 'manual-1-a.ssbdb')).toBe(
+      '/tmp/ssb-backups/manual-1-a.ssbdb',
+    );
+    for (const name of ['../escape.ssbdb', 'nested/file.ssbdb', '..', '']) {
+      expect(() => backupPath('/tmp/ssb-backups', name)).toThrow(/Invalid backup filename/);
+    }
   });
 });
