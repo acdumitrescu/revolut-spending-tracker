@@ -6,6 +6,43 @@ SimpleSafeBanking turns Revolut CSV exports into a personal finance dashboard th
 
 ![SimpleSafeBanking preview](./src/assets/hero.png)
 
+## How to use it
+
+### 1. Start the app
+
+You need Git and Node.js 24 or newer.
+
+```bash
+git clone https://github.com/acdumitrescu/revolut-spending-tracker.git
+cd revolut-spending-tracker
+npm ci
+npm run dev
+```
+
+Open the address Vite prints (usually `http://localhost:5173`). Your data stays in that browser.
+
+If you prefer Docker, run `scripts/public-test.sh start` and open `http://127.0.0.1:3178`.
+
+### 2. Try it, then add your own data
+
+1. On the welcome page, choose **Try synthetic demo data** to look around without using your own files.
+2. In the Revolut app, export a statement as CSV.
+3. Open the menu, choose **Import & backup**, and select the CSV.
+4. Review the ready, duplicate and invalid rows, then confirm the import.
+5. Add your account balances, budgets and goals.
+6. Export a JSON backup from **Import & backup** and keep it somewhere private.
+
+### 3. Take it to your iPhone (optional)
+
+The iPhone needs the app served over HTTPS. To host the code-only build yourself, follow
+[docs/deploy-public-vps.md](docs/deploy-public-vps.md). Your finance data is never uploaded to that server.
+
+1. On the iPhone, open your app's address in Safari, tap **Share**, then **Add to Home Screen**.
+2. On the computer, open **Import & backup**, find **Send to iPhone**, and choose **Create sync file**. Keep the password it shows.
+3. AirDrop the `.ssbsnap` file to the iPhone.
+4. Open the app from the Home Screen, go to **Import & backup**, tap **Receive from Mac**, pick the file and type the password.
+5. Check the comparison, then confirm. Repeat these steps whenever you want newer data on the phone.
+
 ## Why this exists
 
 Most personal finance apps ask for account connections, cloud sync, or a full “all your money in one platform” commitment.
@@ -125,6 +162,10 @@ The normalized CSV fallback format is documented in [docs/normalized-csv.md](doc
 - `Goals`: savings targets based on entered balances
 - `Recurring`: repeating charges and bill estimates
 - `Portfolio`: manual holdings, per-account currency summaries, and optional market-price refresh
+- `Subscriptions`: regular subscription payments
+- `Income & allocation`: income and how it is split
+- `Credit`: credit cards and loans
+- `Rent calculator` and `Car lease`: affordability planning
 
 ## Portfolio price updates
 
