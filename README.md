@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/acdumitrescu/revolut-spending-tracker/actions/workflows/ci.yml"><img src="https://github.com/acdumitrescu/revolut-spending-tracker/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/acdumitrescu/simplesafebanking/actions/workflows/ci.yml"><img src="https://github.com/acdumitrescu/simplesafebanking/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-blue" alt="License: CC BY-NC-SA 4.0"></a>
 </p>
 
@@ -55,8 +55,8 @@
 Needs Node.js 24 or newer.
 
 ```bash
-git clone https://github.com/acdumitrescu/revolut-spending-tracker.git
-cd revolut-spending-tracker
+git clone https://github.com/acdumitrescu/simplesafebanking.git
+cd simplesafebanking
 npm ci
 npm run dev
 ```
