@@ -1080,7 +1080,8 @@
   color: color-mix(in srgb, var(--category-color, var(--text)) 62%, #000);
 }
 :root[data-theme='dark'] .transaction-category {
-  color: var(--category-color, var(--text));
+  /* Some chart colours are under 4.5:1 on the dark surface as small text; lift them toward white. */
+  color: color-mix(in srgb, var(--category-color, var(--text)) 70%, #fff);
 }
 .transaction-category-cell {
   min-width: 210px;
