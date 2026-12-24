@@ -1080,7 +1080,8 @@
   color: color-mix(in srgb, var(--category-color, var(--text)) 62%, #000);
 }
 :root[data-theme='dark'] .transaction-category {
-  color: var(--category-color, var(--text));
+  /* Some chart colours are under 4.5:1 on the dark surface as small text; lift them toward white. */
+  color: color-mix(in srgb, var(--category-color, var(--text)) 70%, #fff);
 }
 .transaction-category-cell {
   min-width: 210px;
@@ -2476,4 +2477,31 @@
 }
 .transaction-bulk .input {
   width: auto;
+}
+
+/* Add spending by hand (Transactions) */
+.manual-spending-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.manual-spending-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.manual-spending-fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.manual-spending-error {
+  color: var(--danger, #b42318);
+}
+.transaction-manual-tag {
+  font-size: 11px;
+  color: var(--text-secondary);
 }

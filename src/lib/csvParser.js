@@ -230,12 +230,53 @@ function normalizeDate(rawValue) {
   return `${year}-${month}-${day}`;
 }
 
-function parseAmount(rawValue) {
-  if (typeof rawValue === 'number') return rawValue;
+// One lone separator followed by exactly three digits (1.234 or 1,234) is a thousands group
+// in one number style and a decimal fraction in the other. A leading zero or a leading
+// group longer than three digits rules the thousands reading out, so those are not ambiguous.
+export const AMBIGUOUS_AMOUNT_REASON = 'ambiguous amount (decide in the review)';
+const AMBIGUOUS_AMOUNT = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+
+function normalizeAmountText(rawValue) {
   const text = String(rawValue || '');
-  // Accounting notation: (12.50) is a negative amount.
-  const isParenthesized = /\(.*\)/.test(text);
-  let normalized = text.replace(/[^\d,.-]/g, '');
+  return {
+    // Accounting notation: (12.50) is a negative amount.
+    isParenthesized: /\(.*\)/.test(text),
+    normalized: text.replace(/[^\d,.-]/g, ''),
+  };
+}
+
+// Which character this one cell proves to be the decimal separator, or null when the cell
+// says nothing (no separator, or the ambiguous 1.234 shape).
+export function amountDecimalHint(rawValue) {
+  if (typeof rawValue === 'number') return null;
+  const { normalized } = normalizeAmountText(rawValue);
+  const lastComma = normalized.lastIndexOf(',');
+  const lastDot = normalized.lastIndexOf('.');
+  if (lastComma !== -1 && lastDot !== -1) return lastComma > lastDot ? ',' : '.';
+  const separator = lastComma !== -1 ? ',' : lastDot !== -1 ? '.' : null;
+  if (!separator) return null;
+  const occurrences = normalized.split(separator).length - 1;
+  // Repeated separator (1.234.567) is a thousands separator, so the other one is the decimal.
+  if (occurrences > 1) return separator === '.' ? ',' : '.';
+  if (AMBIGUOUS_AMOUNT.test(normalized)) return null;
+  return /^-?\d*[.,]\d+$/.test(normalized) ? separator : null;
+}
+
+// Returns a number, NaN for text that is not an amount, or { ambiguous: [thousands, decimal] }
+// when the cell has two readings and `decimal` (the file's decimal separator) does not decide.
+function parseAmount(rawValue, decimalSeparator = null) {
+  if (typeof rawValue === 'number') return rawValue;
+  const { isParenthesized, normalized: rawNormalized } = normalizeAmountText(rawValue);
+  let normalized = rawNormalized;
+
+  if (AMBIGUOUS_AMOUNT.test(normalized)) {
+    const separator = normalized.includes(',') ? ',' : '.';
+    const sign = isParenthesized ? -1 : 1;
+    const asThousands = sign * Number.parseFloat(normalized.replace(separator, ''));
+    const asDecimal = sign * Number.parseFloat(normalized.replace(separator, '.'));
+    if (!decimalSeparator) return { ambiguous: [asThousands, asDecimal] };
+    return decimalSeparator === separator ? asDecimal : asThousands;
+  }
 
   const lastComma = normalized.lastIndexOf(',');
   const lastDot = normalized.lastIndexOf('.');
@@ -244,12 +285,13 @@ function parseAmount(rawValue) {
     const [decimal, thousands] = lastComma > lastDot ? [',', '.'] : ['.', ','];
     normalized = normalized.split(thousands).join('').replace(decimal, '.');
   } else {
-    // A lone comma is a decimal point only when 1-2 digits follow it.
-    // Several dots can only be thousands separators (1.234.567).
-    normalized = normalized
-      .replace(/,(?=\d{1,2}$)/, '.')
-      .replace(/,/g, '')
-      .replace(/\.(?=.*\.)/g, '');
+    // A lone separator is a decimal point when it is the only one and does not form the
+    // ambiguous 1.234 shape (handled above). Several of the same separator can only be
+    // thousands separators (1.234.567).
+    const separator = lastComma !== -1 ? ',' : '.';
+    const occurrences = normalized.split(separator).length - 1;
+    normalized =
+      occurrences > 1 ? normalized.split(separator).join('') : normalized.replace(',', '.');
   }
 
   // Anything left that is not a plain number (1.2.3, 12-34, 5-) is rejected, not truncated.
@@ -560,7 +602,7 @@ function buildVendorObservation(transaction, classification) {
   };
 }
 
-function mergeVendorObservations(observations) {
+export function mergeVendorObservations(observations) {
   const merged = new Map();
 
   for (const observation of observations.filter(Boolean)) {
@@ -599,7 +641,7 @@ function mergeVendorObservations(observations) {
   return [...merged.values()].sort((a, b) => b.amountAbs - a.amountAbs);
 }
 
-function buildTransaction(row, profile, headerLookup, customVendors, rowIndex) {
+function buildTransaction(row, profile, headerLookup, customVendors, rowIndex, amountContext = {}) {
   const state = String(getFirstMappedValue(row, headerLookup, ['state']) || '').trim();
   if (profile.source.startsWith('revolut') && state && normalizeText(state) !== 'completed') {
     return { error: { rowNumber: rowIndex, reason: 'non-completed transaction skipped' } };
@@ -611,7 +653,34 @@ function buildTransaction(row, profile, headerLookup, customVendors, rowIndex) {
     getFirstMappedValue(row, headerLookup, profile.descriptionPriority) || '',
   ).trim();
   const amountHit = findFirstMapped(row, headerLookup, profile.amountPriority);
-  const amount = parseAmount(amountHit?.value ?? '');
+  const parsedAmount =
+    amountContext.amountOverride !== undefined
+      ? amountContext.amountOverride
+      : parseAmount(amountHit?.value ?? '', amountContext.decimalSeparator);
+  if (typeof parsedAmount === 'object' && parsedAmount.ambiguous) {
+    // Two readings: build a complete candidate for each so the user can pick one.
+    const candidates = parsedAmount.ambiguous.map((amountOverride) => ({
+      amountOverride,
+      built: buildTransaction(row, profile, headerLookup, customVendors, rowIndex, {
+        amountOverride,
+      }),
+    }));
+    const failed = candidates.find(({ built }) => built.error);
+    if (failed) return failed.built;
+    return {
+      ambiguous: {
+        rowNumber: rowIndex,
+        rawAmount: String(amountHit?.value ?? '').trim(),
+        currency: candidates[0].built.transaction.currency,
+        candidates: candidates.map(({ amountOverride, built }) => ({
+          amount: amountOverride,
+          transaction: built.transaction,
+          vendorObservation: built.vendorObservation,
+        })),
+      },
+    };
+  }
+  const amount = parsedAmount;
   const rawType = getFirstMappedValue(row, headerLookup, profile.typePriority);
   const type = normalizeType(rawType, desc);
   const currencyHit = findFirstMapped(row, headerLookup, profile.currencyPriority);
@@ -787,9 +856,40 @@ export function parseCSV(file, customVendors = {}) {
         const rejectedRows = [];
         const skippedDetails = [];
         const skippedReasonCounts = {};
+        const ambiguousRows = [];
+
+        // Decide the number style once for the whole file from the amounts that can only be
+        // read one way. No clue, or clues that disagree, means no guess: 1.234 rows are held
+        // back for the user to decide.
+        const decimalHints = new Set();
+        for (const row of data) {
+          const hint = amountDecimalHint(
+            findFirstMapped(row, headerLookup, profile.amountPriority)?.value,
+          );
+          if (hint) decimalHints.add(hint);
+        }
+        let decimalSeparator = null;
+        if (decimalHints.size === 1) {
+          decimalSeparator = [...decimalHints][0];
+        } else if (decimalHints.size === 0 && profile.source.startsWith('revolut')) {
+          // Revolut exports write a dot decimal and no thousands separator.
+          decimalSeparator = '.';
+        }
 
         for (const [index, row] of data.entries()) {
-          const result = buildTransaction(row, profile, headerLookup, customVendors, index + 2);
+          const result = buildTransaction(row, profile, headerLookup, customVendors, index + 2, {
+            decimalSeparator,
+          });
+          if (result.ambiguous) {
+            ambiguousRows.push(result.ambiguous);
+            const reason = AMBIGUOUS_AMOUNT_REASON;
+            rejectedRows.push({ rowNumber: result.ambiguous.rowNumber, reason });
+            skippedDetails.push(`Row ${result.ambiguous.rowNumber}: ${reason}`);
+            skippedReasonCounts[reason] = (skippedReasonCounts[reason] || 0) + 1;
+            validationCategories['ambiguous-amount'] =
+              (validationCategories['ambiguous-amount'] || 0) + 1;
+            continue;
+          }
           if (result.error) {
             rejectedRows.push(result.error);
             skippedDetails.push(`Row ${result.error.rowNumber}: ${result.error.reason}`);
@@ -819,6 +919,16 @@ export function parseCSV(file, customVendors = {}) {
           }
         }
 
+        if (ambiguousRows.length > 0) {
+          const count = `${ambiguousRows.length} amount${ambiguousRows.length === 1 ? '' : 's'}`;
+          warnings.push(
+            decimalHints.size > 1
+              ? `This file mixes number styles (such as 1.234,56 and 1,234.56), so ${count} like 1.234 could not be read safely.`
+              : `No other amount in this file shows its number style, so ${count} like 1.234 could not be read safely.`,
+          );
+          warnings.push('Choose a reading for each of them in the review before importing.');
+        }
+
         const payload = {
           transactions: processed,
           rejectedRows,
@@ -843,7 +953,8 @@ export function parseCSV(file, customVendors = {}) {
           return;
         }
 
-        resolve(validated.data);
+        // Not part of the persisted schema: only the import screen uses it.
+        resolve(ambiguousRows.length > 0 ? { ...validated.data, ambiguousRows } : validated.data);
       },
       error: (error) => {
         reject(error);
