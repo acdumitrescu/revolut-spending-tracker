@@ -12,12 +12,12 @@ import { APP_STATE_SCHEMA_VERSION } from '../../backend/appStateSchema.js';
 import { VERSIONED_MIGRATIONS } from '../../backend/schemaMigrations.js';
 
 export const NEWER_SCHEMA_VERSION_MESSAGE =
-  'Your saved workspace was written by a newer version of Simple Safe Money. It was left untouched and nothing will be saved over it. Update Simple Safe Money to open it.';
+  'Your saved workspace was written by a newer version of SimpleSafeBanking. It was left untouched and nothing will be saved over it. Update SimpleSafeBanking to open it.';
 
 export class NewerSchemaVersionError extends Error {
   constructor(version, supportedVersion = APP_STATE_SCHEMA_VERSION) {
     super(
-      `This workspace was saved by a newer version of Simple Safe Money (data format ${version}; this app reads up to ${supportedVersion}). It was left untouched. Update Simple Safe Money to open it.`,
+      `This workspace was saved by a newer version of SimpleSafeBanking (data format ${version}; this app reads up to ${supportedVersion}). It was left untouched. Update SimpleSafeBanking to open it.`,
     );
     this.name = 'NewerSchemaVersionError';
     this.code = 'newer-schema-version';

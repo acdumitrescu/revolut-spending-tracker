@@ -91,7 +91,7 @@ function UserLogin({ onUnlock }) {
   return (
     <main className="local-user-screen">
       <section className="local-user-card">
-        <p className="section-note">Simple Safe Money · This computer</p>
+        <p className="section-note">SimpleSafeBanking · This computer</p>
         <h1>
           {directory?.setupRequired
             ? 'Create your first user'

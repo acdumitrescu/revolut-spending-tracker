@@ -25,13 +25,13 @@ start_app() {
   mkdir -p "$runtime_dir"
 
   if is_managed_process_running; then
-    echo "Simple Safe Money is already running at $app_url"
+    echo "SimpleSafeBanking is already running at $app_url"
     return 0
   fi
 
   rm -f "$pid_file"
   if curl -fsS "$app_url" >/dev/null 2>&1; then
-    echo "Simple Safe Money is already running outside ssb start; stop its original terminal first." >&2
+    echo "SimpleSafeBanking is already running outside ssb start; stop its original terminal first." >&2
     return 1
   fi
 
@@ -42,28 +42,28 @@ start_app() {
 
   for _ in {1..100}; do
     if ! kill -0 "$pid" 2>/dev/null; then
-      echo "Simple Safe Money failed to start. See $log_file" >&2
+      echo "SimpleSafeBanking failed to start. See $log_file" >&2
       rm -f "$pid_file"
       return 1
     fi
     if curl -fsS "$app_url" >/dev/null 2>&1; then
       sleep 0.25
       if is_managed_process_running && curl -fsS "$app_url" >/dev/null 2>&1; then
-        echo "Simple Safe Money started at $app_url"
+        echo "SimpleSafeBanking started at $app_url"
         return 0
       fi
     fi
     sleep 0.1
   done
 
-  echo "Simple Safe Money did not become ready. See $log_file" >&2
+  echo "SimpleSafeBanking did not become ready. See $log_file" >&2
   return 1
 }
 
 stop_app() {
   if ! is_managed_process_running; then
     rm -f "$pid_file"
-    echo "Simple Safe Money is not running under ssb start."
+    echo "SimpleSafeBanking is not running under ssb start."
     return 0
   fi
 
@@ -74,13 +74,13 @@ stop_app() {
   for _ in {1..50}; do
     if ! kill -0 "$pid" 2>/dev/null; then
       rm -f "$pid_file"
-      echo "Simple Safe Money stopped."
+      echo "SimpleSafeBanking stopped."
       return 0
     fi
     sleep 0.1
   done
 
-  echo "Simple Safe Money is still stopping; check $log_file" >&2
+  echo "SimpleSafeBanking is still stopping; check $log_file" >&2
   return 1
 }
 

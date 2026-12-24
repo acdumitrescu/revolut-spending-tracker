@@ -86,6 +86,6 @@ export function parseImportedAppState(text) {
     throw error;
   }
   if (!result.success)
-    throw new Error('Invalid or unsupported Simple Safe Money backup. Nothing was replaced.');
+    throw new Error('Invalid or unsupported SimpleSafeBanking backup. Nothing was replaced.');
   return sanitizePersistedAppState(result.data);
 }

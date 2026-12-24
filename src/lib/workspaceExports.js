@@ -25,7 +25,7 @@ export function downloadBinaryFile(bytes, filename, mimeType = 'application/octe
 export function snapshotFilename(now = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  return `SimpleSafeMoney-${date}${'.ssbsnap'}`;
+  return `SimpleSafeBanking-${date}${'.ssbsnap'}`;
 }
 
 function datedFilename(extension) {
@@ -42,7 +42,7 @@ export function exportJsonBackup(persistedState) {
 export async function exportExcelWorkbook(data) {
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Simple Safe Money';
+  workbook.creator = 'SimpleSafeBanking';
   workbook.created = new Date();
 
   const transactionSheet = workbook.addWorksheet('Transactions');

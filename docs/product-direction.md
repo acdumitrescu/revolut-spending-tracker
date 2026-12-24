@@ -2,7 +2,7 @@
 
 ## Positioning
 
-Simple Safe Money should stay focused on one public promise:
+SimpleSafeBanking should stay focused on one public promise:
 
 `A privacy-first, local-first finance tracker for people who use Revolut as their main spending card.`
 
@@ -40,7 +40,7 @@ Priority work:
 - recurring detection improvements
 - clearer forecast assumptions and explanations
 
-Actual Budget is a useful reference point because it is open source and focused on practical personal budgeting. Do not copy its product wholesale; adapt only ideas that fit Simple Safe Money's Revolut-first, local-first promise.
+Actual Budget is a useful reference point because it is open source and focused on practical personal budgeting. Do not copy its product wholesale; adapt only ideas that fit SimpleSafeBanking's Revolut-first, local-first promise.
 
 Actual-inspired priorities:
 

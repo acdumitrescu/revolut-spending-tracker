@@ -56,7 +56,7 @@ const PHONE_WORKSPACE = syntheticWorkspace();
 let newerFile;
 let olderFile;
 
-function fileOf(bytes, name = 'SimpleSafeMoney-2026-02-10.ssbsnap') {
+function fileOf(bytes, name = 'SimpleSafeBanking-2026-02-10.ssbsnap') {
   return new File([bytes], name, { type: 'application/octet-stream' });
 }
 
@@ -127,7 +127,7 @@ describe('Send to iPhone', () => {
     );
     expect(downloadBinaryFile).toHaveBeenCalledTimes(1);
     const [bytes, filename] = vi.mocked(downloadBinaryFile).mock.calls[0];
-    expect(filename).toMatch(/^SimpleSafeMoney-\d{4}-\d{2}-\d{2}\.ssbsnap$/);
+    expect(filename).toMatch(/^SimpleSafeBanking-\d{4}-\d{2}-\d{2}\.ssbsnap$/);
     expect([...bytes.slice(0, SNAPSHOT_MAGIC.length)]).toEqual(SNAPSHOT_MAGIC);
     const { appState, meta } = await readSnapshot(bytes, password);
     expect(meta.source).toBe('Mac');
@@ -244,7 +244,7 @@ describe('Receive from Mac', () => {
     mount(<ReceiveFromMac />);
     pick(fileOf(new TextEncoder().encode('{"just":"a json file"}'), 'backup.json'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /not a Simple Safe Money snapshot file/,
+      /not a SimpleSafeBanking snapshot file/,
     );
     expect(screen.queryByLabelText('Password from the Mac')).not.toBeInTheDocument();
   });

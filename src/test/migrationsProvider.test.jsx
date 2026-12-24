@@ -96,7 +96,7 @@ describe('localStorage (client-only mode)', () => {
 
   it('rejects a newer backup file with the reason and replaces nothing', () => {
     expect(() => parseImportedAppState(JSON.stringify(newerWorkspace()))).toThrow(
-      /newer version of Simple Safe Money.*Nothing was replaced\./,
+      /newer version of SimpleSafeBanking.*Nothing was replaced\./,
     );
   });
 });

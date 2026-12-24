@@ -25,7 +25,7 @@ function validatePortableState(data, maxPayloadBytes) {
     typeof data.data !== 'object' ||
     Array.isArray(data.data)
   ) {
-    throw httpError('Backup data must be a versioned Simple Safe Money app state');
+    throw httpError('Backup data must be a versioned SimpleSafeBanking app state');
   }
   if (!Array.isArray(data.data.transactions) || !Array.isArray(data.data.accounts)) {
     throw httpError('Backup data is missing required app collections');

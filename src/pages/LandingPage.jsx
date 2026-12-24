@@ -21,7 +21,7 @@ const STEPS = [
   {
     number: '02',
     title: 'Import locally',
-    copy: 'Parsing happens inside your Simple Safe Money workspace.',
+    copy: 'Parsing happens inside your SimpleSafeBanking workspace.',
     icon: FileUp,
   },
   {
@@ -36,11 +36,11 @@ export default function LandingPage() {
   return (
     <div className="new-landing-shell">
       <header className="new-landing-header">
-        <Link to="/" className="new-landing-brand" aria-label="Simple Safe Money home">
+        <Link to="/" className="new-landing-brand" aria-label="SimpleSafeBanking home">
           <span>
             <AppLogo size={21} />
           </span>
-          <strong>Simple Safe Money</strong>
+          <strong>SimpleSafeBanking</strong>
         </Link>
         <nav aria-label="Landing navigation">
           <a href="#how-it-works">How it works</a>
@@ -87,7 +87,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="product-preview" aria-label="Simple Safe Money product preview">
+          <div className="product-preview" aria-label="SimpleSafeBanking product preview">
             <div className="preview-topline">
               <span />
               <span />
@@ -193,7 +193,7 @@ export default function LandingPage() {
             <span className="eyebrow">A simpler trust model</span>
             <h2>Your finance tool should not need to become your bank.</h2>
             <p>
-              Simple Safe Money works from files you export. Browser-local mode needs no public
+              SimpleSafeBanking works from files you export. Browser-local mode needs no public
               backend, and optional private sync is designed for self-hosted deployments you
               control.
             </p>
@@ -219,7 +219,7 @@ export default function LandingPage() {
           <h2>Clarity without surrendering control.</h2>
           <p>Start with your CSV or explore safely with synthetic data.</p>
           <Link className="btn btn-primary" to="/app/import">
-            Open Simple Safe Money <ArrowRight size={17} />
+            Open SimpleSafeBanking <ArrowRight size={17} />
           </Link>
         </section>
       </main>

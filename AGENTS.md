@@ -1,4 +1,4 @@
-# Simple Safe Money Agent Instructions
+# SimpleSafeBanking Agent Instructions
 
 These instructions apply to any agent, assistant, or contributor working in this repository.
 

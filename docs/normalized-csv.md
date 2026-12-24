@@ -1,6 +1,6 @@
 # Normalized CSV Format
 
-The normalized CSV format is the stable manual import option for Simple Safe Money.
+The normalized CSV format is the stable manual import option for SimpleSafeBanking.
 
 You can download a ready-to-edit template from **Import & backup → Download CSV template**.
 

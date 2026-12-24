@@ -122,7 +122,7 @@ describe('migrateState', () => {
       version: APP_STATE_SCHEMA_VERSION + 98,
       supportedVersion: APP_STATE_SCHEMA_VERSION,
     });
-    expect(error.message).toMatch(/newer version of Simple Safe Money/);
+    expect(error.message).toMatch(/newer version of SimpleSafeBanking/);
     expect(error.message).toMatch(/left untouched/);
     expect(NEWER_SCHEMA_VERSION_MESSAGE).toMatch(/nothing will be saved over it/);
   });
