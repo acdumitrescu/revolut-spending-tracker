@@ -12,11 +12,11 @@ export default function TopBar() {
 
   return (
     <header className="new-topbar">
-      <Link to="/app" className="topbar-brand" aria-label="SimpleSafeBanking overview">
+      <Link to="/app" className="topbar-brand" aria-label="Simple Safe Money overview">
         <span className="topbar-brand-mark">
           <AppLogo size={25} />
         </span>
-        <strong>SimpleSafeBanking</strong>
+        <strong>Simple Safe Money</strong>
       </Link>
       <GlobalSearch />
       <div className="new-topbar-actions">

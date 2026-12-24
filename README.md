@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="public/icon-192.png" width="96" alt="SimpleSafeBanking icon">
+  <img src="public/icon-192.png" width="96" alt="Simple Safe Money icon">
 </p>
 
-<h1 align="center">SimpleSafeBanking</h1>
+<h1 align="center">Simple Safe Money</h1>
 
 <p align="center">
   Private, local-first personal finance for Revolut users.<br>

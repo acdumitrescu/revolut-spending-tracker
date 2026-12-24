@@ -403,7 +403,7 @@ export default function ImportWorkspace() {
         <ActionCard
           icon={DatabaseBackup}
           title="Restore private backup"
-          description="Load a versioned SimpleSafeBanking JSON backup."
+          description="Load a versioned Simple Safe Money JSON backup."
           action={() => (readOnly ? toast.info(READ_ONLY_MESSAGE) : jsonInputRef.current?.click())}
         />
         <ActionCard

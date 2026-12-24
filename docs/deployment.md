@@ -1,6 +1,6 @@
 # Deployment Guide
 
-SimpleSafeBanking supports two production deployment profiles:
+Simple Safe Money supports two production deployment profiles:
 
 - `client-only`: static frontend only, no private sync API
 - `private-sync`: static frontend plus the single-tenant private sync API

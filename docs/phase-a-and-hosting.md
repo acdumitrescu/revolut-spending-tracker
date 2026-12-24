@@ -4,7 +4,7 @@
 
 This document captures two decisions:
 
-1. what Phase A means for SimpleSafeBanking
+1. what Phase A means for Simple Safe Money
 2. which website architecture to evaluate after Phase A is complete
 
 Phase A stays focused on import trust and vendor intelligence only. It does not include building a hosted web product yet.

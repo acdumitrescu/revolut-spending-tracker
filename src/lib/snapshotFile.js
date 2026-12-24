@@ -61,13 +61,13 @@ export class SnapshotError extends Error {
 }
 
 const MESSAGES = {
-  'not-a-snapshot': 'This is not a SimpleSafeBanking snapshot file (.ssbsnap).',
+  'not-a-snapshot': 'This is not a Simple Safe Money snapshot file (.ssbsnap).',
   'invalid-header':
     'This snapshot file is incomplete or its header is damaged. Make a new snapshot on the Mac and send it again.',
   'wrong-password-or-damaged':
     'The password is wrong, or the file was damaged or changed on the way. The two cannot be told apart. Check the password; if it is right, make a new snapshot on the Mac and send it again.',
   'invalid-contents':
-    'The snapshot opened, but what is inside is not a valid SimpleSafeBanking workspace. Nothing was replaced.',
+    'The snapshot opened, but what is inside is not a valid Simple Safe Money workspace. Nothing was replaced.',
   'password-too-short': `The password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
   'crypto-unavailable':
     'This browser cannot open snapshot files (it lacks the Web Crypto API). Update the browser and try again.',
@@ -150,7 +150,7 @@ function parseHeader(input) {
     fail(
       'unsupported-version',
       formatVersion > SNAPSHOT_FORMAT_VERSION
-        ? `This snapshot was made by a newer version of SimpleSafeBanking (file format ${formatVersion}; this app reads format ${SNAPSHOT_FORMAT_VERSION}). Update the app on this device and try again.`
+        ? `This snapshot was made by a newer version of Simple Safe Money (file format ${formatVersion}; this app reads format ${SNAPSHOT_FORMAT_VERSION}). Update the app on this device and try again.`
         : `This snapshot uses an unknown file format (${formatVersion}).`,
     );
   if (bytes.length < SNAPSHOT_HEADER_BYTES) fail('invalid-header');
@@ -168,7 +168,7 @@ function parseHeader(input) {
   if (flags & ~KNOWN_FLAGS)
     fail(
       'unsupported-version',
-      'This snapshot uses a feature this version of SimpleSafeBanking does not know. Update the app on this device and try again.',
+      'This snapshot uses a feature this version of Simple Safe Money does not know. Update the app on this device and try again.',
     );
   if (kdfId !== KDF_PBKDF2_SHA256)
     fail(

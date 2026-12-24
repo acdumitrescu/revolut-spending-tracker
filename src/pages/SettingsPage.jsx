@@ -149,7 +149,7 @@ export default function SettingsPage() {
   };
 
   const clearAllData = () => {
-    if (!window.confirm('Permanently delete all locally stored SimpleSafeBanking data?')) return;
+    if (!window.confirm('Permanently delete all locally stored Simple Safe Money data?')) return;
     clearData();
     toast.warning('All local data has been cleared.');
   };

@@ -1,6 +1,6 @@
 # Security and Privacy Checklist
 
-Use this checklist before sharing, pushing, or publishing anything from SimpleSafeBanking.
+Use this checklist before sharing, pushing, or publishing anything from Simple Safe Money.
 
 ## What stays local
 
