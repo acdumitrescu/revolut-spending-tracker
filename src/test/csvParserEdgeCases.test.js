@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeTransactionImport, parseCSV } from '../lib/csvParser';
+import { AMBIGUOUS_AMOUNT_REASON, analyzeTransactionImport, parseCSV } from '../lib/csvParser';
 import normalizedFixture from './fixtures/synthetic-normalized-profile.csv?raw';
 import personalFixture from './fixtures/synthetic-personal-profile.csv?raw';
 import businessFixture from './fixtures/synthetic-business-profile.csv?raw';
@@ -86,14 +86,40 @@ describe('decimal and thousands separators', () => {
     expect(await amountOf(`"${raw}"`)).toBe(expected);
   });
 
-  // Ambiguous on purpose: a lone separator followed by exactly three digits could be a
-  // thousands group or a decimal fraction. Current behaviour is pinned here so a change is
-  // a conscious decision, not an accident. See the T4 report.
-  it('pins the lone-separator-with-three-digits behaviour', async () => {
-    expect(await amountOf('"1,234"')).toBe(1234);
-    expect(await amountOf('"1.234"')).toBe(1.234);
-    expect(await amountOf('"-1,234"')).toBe(-1234);
+  // A lone separator followed by exactly three digits could be a thousands group or a
+  // decimal fraction. A file's other amounts decide it; with no clue the row is held for review.
+  it('holds a lone-separator-with-three-digits amount for review when the file gives no clue', async () => {
+    for (const raw of ['1,234', '1.234', '-1,234', '(1.234)']) {
+      const result = await parse(
+        `${NORMALIZED_HEADER}\n2026-07-01,Synthetic Row,"${raw}",Food,Groceries,,card payment,RON,amt-1\n`,
+      );
+      expect(result.transactions).toEqual([]);
+      expect(result.ambiguousRows).toHaveLength(1);
+      expect(result.rejectedRows).toEqual([{ rowNumber: 2, reason: AMBIGUOUS_AMOUNT_REASON }]);
+    }
+  });
+
+  it('offers both readings with the sign kept', async () => {
+    const neg = await parse(
+      `${NORMALIZED_HEADER}\n2026-07-01,Synthetic Row,"-1,234",Food,Groceries,,card payment,RON,amt-1\n`,
+    );
+    const [row] = neg.ambiguousRows;
+    expect(row.rawAmount).toBe('-1,234');
+    expect(row.candidates.map((c) => c.amount)).toEqual([-1234, -1.234]);
+    expect(row.candidates.map((c) => c.transaction.amt)).toEqual([-1234, -1.234]);
+    const paren = await parse(
+      `${NORMALIZED_HEADER}\n2026-07-01,Synthetic Row,(1.234),Food,Groceries,,card payment,RON,amt-1\n`,
+    );
+    expect(paren.ambiguousRows[0].candidates.map((c) => c.amount)).toEqual([-1234, -1.234]);
+  });
+
+  it('does not treat shapes with only one possible reading as ambiguous', async () => {
     expect(await amountOf('"1,234,567"')).toBe(1234567);
+    expect(await amountOf('"1.234.567"')).toBe(1234567);
+    expect(await amountOf('"0,123"')).toBe(0.123);
+    expect(await amountOf('"0.123"')).toBe(0.123);
+    expect(await amountOf('"1234,567"')).toBe(1234.567);
+    expect(await amountOf('"12,5"')).toBe(12.5);
   });
 
   it.each(['abc', '-', '.', ',', '', 'N/A', '1.2.3,4,5x'])(
@@ -256,5 +282,75 @@ describe('quoted fields', () => {
     const crlfRows = lf.replace(/\n(?=\d{4}-)/g, '\r\n');
     const expected = await parse(lf);
     expect((await parse(crlfRows)).transactions).toEqual(expected.transactions);
+  });
+});
+
+describe('number style inferred from the whole file', () => {
+  const file = (...amounts) =>
+    `${NORMALIZED_HEADER}\n${amounts
+      .map(
+        (amount, i) =>
+          `2026-07-0${i + 1},Synthetic Row ${i},"${amount}",Food,Groceries,,card payment,RON,style-${i}`,
+      )
+      .join('\n')}\n`;
+  const amounts = (result) => result.transactions.map((t) => t.amt);
+
+  it('reads 1.234 as a thousands group in a file written with comma decimals', async () => {
+    const result = await parse(file('1.234', '12,50', '3,5'));
+    expect(amounts(result)).toEqual([1234, 12.5, 3.5]);
+    expect(result.ambiguousRows).toBeUndefined();
+  });
+
+  it('reads 1,234 as a thousands group in a file written with dot decimals', async () => {
+    const result = await parse(file('1,234', '12.50'));
+    expect(amounts(result)).toEqual([1234, 12.5]);
+  });
+
+  it('reads 1.234 as a decimal in a file written with dot decimals', async () => {
+    const result = await parse(file('1.234', '12.50'));
+    expect(amounts(result)).toEqual([1.234, 12.5]);
+  });
+
+  it('reads 1,234 as a decimal in a file written with comma decimals', async () => {
+    const result = await parse(file('1,234', '12,50'));
+    expect(amounts(result)).toEqual([1.234, 12.5]);
+  });
+
+  it('takes the style from a thousands separator and from a full 1.234,56 amount', async () => {
+    expect(amounts(await parse(file('1.234', '1.234.567')))).toEqual([1234, 1234567]);
+    expect(amounts(await parse(file('1,234', '2,345.67')))).toEqual([1234, 2345.67]);
+    expect(amounts(await parse(file('1,234', '2.345,67')))).toEqual([1.234, 2345.67]);
+  });
+
+  it('holds only the ambiguous rows in a file with no clue and imports the rest', async () => {
+    const result = await parse(file('1.234', '45', '2,500'));
+    expect(amounts(result)).toEqual([45]);
+    expect(result.ambiguousRows.map((r) => r.rowNumber)).toEqual([2, 4]);
+    expect(result.summary.skippedRows).toBe(2);
+    expect(result.summary.skippedReasonCounts[AMBIGUOUS_AMOUNT_REASON]).toBe(2);
+    expect(result.summary.warnings.join(' ')).toMatch(/No other amount/);
+  });
+
+  it('holds ambiguous rows in a mixed file instead of guessing', async () => {
+    const result = await parse(file('1.234', '2.345,67', '3,456.78'));
+    expect(amounts(result)).toEqual([2345.67, 3456.78]);
+    expect(result.ambiguousRows).toHaveLength(1);
+    expect(result.summary.warnings.join(' ')).toMatch(/mixes number styles/);
+  });
+
+  it('does not use the currency to decide the style', async () => {
+    // The currency is not evidence: every row follows the file's style.
+    const text = `${NORMALIZED_HEADER}\n2026-07-01,A,"1.234",Food,Groceries,,card payment,EUR,c-1\n2026-07-02,B,"5,50",Food,Groceries,,card payment,RON,c-2\n`;
+    expect(amounts(await parse(text))).toEqual([1234, 5.5]);
+  });
+
+  it('keeps a Revolut file on dot decimals when nothing in it says otherwise', async () => {
+    const header =
+      'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance';
+    const text = `${header}\nCARD_PAYMENT,Current,2026-07-01 10:00:00,2026-07-01 10:00:00,Synthetic Shop,"-1.234",0,RON,COMPLETED,100\n`;
+    const result = await parse(text);
+    expect(result.summary.detectedProfileId).toBe('revolut-personal-raw');
+    expect(amounts(result)).toEqual([-1.234]);
+    expect(result.ambiguousRows).toBeUndefined();
   });
 });

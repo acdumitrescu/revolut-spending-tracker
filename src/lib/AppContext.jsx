@@ -50,6 +50,7 @@ import {
   shouldLoadRemoteAtBootstrap,
 } from './serverSync';
 import { mergeTransactions, txKey } from './csvParser';
+import { buildManualSpending } from './manualSpending';
 import { resolveTransactionCategories } from './transactionCategories';
 import {
   loadVendorObservations,
@@ -1014,6 +1015,12 @@ export function AppProvider({ children, workspaceStore = undefined }) {
             batchId,
             undoneAt: Date.now(),
           }),
+        addManualSpending: (fields) => {
+          const transaction = buildManualSpending(fields);
+          dispatch({ type: 'add_manual_spending', transaction });
+          return transaction;
+        },
+        removeManualSpending: (ref) => dispatch({ type: 'remove_manual_spending', ref }),
         updateTransactionCategory: (transactionKey, category, subcategory) =>
           dispatch({
             type: 'update_transaction_category',

@@ -290,6 +290,27 @@ export function appReducer(state, action) {
           transactions: action.transactions,
         }),
       );
+    case 'add_manual_spending':
+      return createUpdatedPersistedAppState(
+        state,
+        withTimestamp({
+          ...data,
+          transactions: [...data.transactions, action.transaction].sort((a, b) =>
+            a.date.localeCompare(b.date),
+          ),
+        }),
+      );
+    case 'remove_manual_spending':
+      // Only hand-typed rows can be removed this way; imported rows go through import undo.
+      return createUpdatedPersistedAppState(
+        state,
+        withTimestamp({
+          ...data,
+          transactions: data.transactions.filter(
+            (transaction) => !(transaction.source === 'manual' && transaction.ref === action.ref),
+          ),
+        }),
+      );
     case 'commit_transaction_import': {
       const importedAt = action.importedAt ?? Date.now();
       const summaryRecord = {

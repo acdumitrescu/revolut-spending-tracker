@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { FileUp, Pencil, ReceiptText, Search, X } from 'lucide-react';
+import { FileUp, Pencil, Plus, ReceiptText, Search, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAppContext } from '../lib/AppContext';
 import { EXPENSE_CATS, getColorForCategory } from '../lib/utils';
 import { getEffectiveCurrency, SUPPORTED_DISPLAY_CURRENCIES } from '../lib/fx';
 import { txKey } from '../lib/csvParser';
 import { EmptyState } from '../components/ui';
+import ManualSpendingForm from '../components/ManualSpendingForm';
+import { isManualSpending } from '../lib/manualSpending';
 
 const MANUAL_CATEGORIES = [...EXPENSE_CATS, 'Income', 'Savings', 'Transfers', 'Refunds', 'Cash'];
 
@@ -95,6 +97,8 @@ export default function Transactions() {
     clearTransactionCategoryOverride,
     setTransactionCurrency,
     setTransactionsCurrency,
+    addManualSpending,
+    removeManualSpending,
     readOnly,
   } = useAppContext();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,6 +111,7 @@ export default function Transactions() {
   const [editSubcategory, setEditSubcategory] = useState('');
   const [bulkCurrency, setBulkCurrency] = useState('');
   const [bulkConfirm, setBulkConfirm] = useState(null); // 'set' | 'restore' | null
+  const [addingSpending, setAddingSpending] = useState(false);
   const txns = data.transactions;
 
   const filtered = useMemo(() => {
@@ -173,13 +178,30 @@ export default function Transactions() {
     clearTransactionCategoryOverride(txKey(transaction), transaction.baseCat, transaction.baseSub);
   };
 
+  const spendingForm = addingSpending ? (
+    <ManualSpendingForm
+      defaultCurrency={data.displayCurrency}
+      onAdd={addManualSpending}
+      onClose={() => setAddingSpending(false)}
+    />
+  ) : null;
+
   if (txns.length === 0) {
     return (
-      <EmptyState
-        icon={ReceiptText}
-        title="No transactions yet"
-        description="Import a CSV to search, filter, and inspect your activity."
-      />
+      <div className="page-stack">
+        <EmptyState
+          icon={ReceiptText}
+          title="No transactions yet"
+          description="Import a CSV to search, filter, and inspect your activity."
+        />
+        {readOnly
+          ? null
+          : spendingForm || (
+              <button className="btn" type="button" onClick={() => setAddingSpending(true)}>
+                <Plus size={16} aria-hidden="true" /> Add spending by hand
+              </button>
+            )}
+      </div>
     );
   }
 
@@ -198,12 +220,18 @@ export default function Transactions() {
             {filtered.length ? (page - 1) * 100 + 1 : 0}–{Math.min(page * 100, filtered.length)} of{' '}
             {filtered.length} matching · {txns.length} total
           </span>
+          {readOnly ? null : (
+            <button className="btn" type="button" onClick={() => setAddingSpending(true)}>
+              <Plus size={16} aria-hidden="true" /> Add spending
+            </button>
+          )}
           <Link className="btn btn-primary" to="/app/import">
             <FileUp size={16} aria-hidden="true" /> Import
           </Link>
         </div>
       </div>
 
+      {spendingForm}
       <label className="transaction-search">
         <Search size={16} />
         <input
@@ -289,6 +317,19 @@ export default function Transactions() {
                       title={transaction.desc}
                     >
                       {transaction.desc}
+                      {isManualSpending(transaction) ? (
+                        <span className="transaction-manual-tag"> Added by hand</span>
+                      ) : null}
+                      {!readOnly && isManualSpending(transaction) ? (
+                        <button
+                          type="button"
+                          className="transaction-use-automatic"
+                          aria-label={`Delete ${transaction.desc}`}
+                          onClick={() => removeManualSpending(transaction.ref)}
+                        >
+                          Delete
+                        </button>
+                      ) : null}
                     </td>
                     <td data-label="Category" className="transaction-category-cell">
                       {isEditing ? (
@@ -354,7 +395,10 @@ export default function Transactions() {
                           <Pencil size={12} />
                         </button>
                       )}
-                      {!readOnly && !isEditing && transaction.categorySource === 'manual' ? (
+                      {!readOnly &&
+                      !isEditing &&
+                      transaction.categorySource === 'manual' &&
+                      !isManualSpending(transaction) ? (
                         <button
                           type="button"
                           className="transaction-use-automatic"
