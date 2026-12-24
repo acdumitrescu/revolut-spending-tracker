@@ -243,6 +243,38 @@ describe('ImportWorkspace', () => {
     expect(screen.getByRole('button', { name: /no new transactions/i })).toBeDisabled();
   });
 
+  it('holds an ambiguous amount until the user picks a reading', async () => {
+    render(
+      <AppProvider>
+        <ToastProvider>
+          <MemoryRouter>
+            <ImportWorkspace />
+          </MemoryRouter>
+        </ToastProvider>
+      </AppProvider>,
+    );
+    const csv = [
+      'Date,Description,Amount,Category,Subcategory,Flow,Type,Currency,Reference',
+      '2026-07-01,Synthetic Shop,"45",Food,Groceries,,card payment,RON,ui-1',
+      '2026-07-02,Synthetic Store,"1.234",Food,Groceries,,card payment,RON,ui-2',
+    ].join('\n');
+    const fileInput = document.querySelector('input[type="file"][accept=".csv"]');
+    fireEvent.change(fileInput, {
+      target: { files: [new File([csv], 'synthetic-ambiguous.csv', { type: 'text/csv' })] },
+    });
+
+    await screen.findByText(/1 amount need your decision/i);
+    expect(screen.getByRole('button', { name: /add 1 transaction/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^1234 RON$/ }));
+    expect(screen.getByText(/0 amounts need your decision/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add 2 transactions/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1234 RON$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('keeps an audit record when a confirmed import is undone', async () => {
     vi.spyOn(csvParser, 'parseCSV').mockResolvedValue({
       transactions: [
