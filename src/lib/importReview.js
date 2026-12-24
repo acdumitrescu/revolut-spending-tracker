@@ -1,5 +1,9 @@
 import Papa from 'papaparse';
-import { analyzeTransactionImport } from './csvParser';
+import {
+  AMBIGUOUS_AMOUNT_REASON,
+  analyzeTransactionImport,
+  mergeVendorObservations,
+} from './csvParser';
 
 export const MAX_CSV_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -40,14 +44,76 @@ function safeBaseName(fileName) {
 }
 
 export class ImportReview {
-  constructor({ fileName, parsedResult, existingTransactions }) {
+  // `decisions` maps a CSV row number to the chosen reading (index into that row's
+  // candidates). Rows without a decision stay out of the import and in the rejected report.
+  constructor({ fileName, parsedResult, existingTransactions, decisions = {} }) {
     this.fileName = fileName;
     this.parsedResult = parsedResult;
-    this.analysis = analyzeTransactionImport(existingTransactions, parsedResult.transactions);
+    this.existingTransactions = existingTransactions;
+    this.decisions = decisions;
+    this.ambiguousRows = parsedResult.ambiguousRows || [];
+    this.resolvedRows = this.ambiguousRows.filter((row) => this.decisions[row.rowNumber] != null);
+    this.chosen = this.resolvedRows.map((row) => row.candidates[this.decisions[row.rowNumber]]);
+    this.analysis = analyzeTransactionImport(existingTransactions, [
+      ...parsedResult.transactions,
+      ...this.chosen.map((candidate) => candidate.transaction),
+    ]);
+  }
+
+  decide(rowNumber, candidateIndex) {
+    const decisions = { ...this.decisions };
+    if (candidateIndex == null) delete decisions[rowNumber];
+    else decisions[rowNumber] = candidateIndex;
+    return new ImportReview({
+      fileName: this.fileName,
+      parsedResult: this.parsedResult,
+      existingTransactions: this.existingTransactions,
+      decisions,
+    });
+  }
+
+  get unresolvedAmbiguousRows() {
+    return this.ambiguousRows.filter((row) => this.decisions[row.rowNumber] == null);
   }
 
   get acceptedTransactions() {
     return this.analysis.acceptedTransactions;
+  }
+
+  get vendorObservations() {
+    return mergeVendorObservations([
+      ...this.parsedResult.vendorObservations,
+      ...this.chosen.map((candidate) => candidate.vendorObservation).filter(Boolean),
+    ]);
+  }
+
+  // The parser's summary counts every ambiguous row as skipped. Rows the user has decided
+  // are no longer skipped, so take them out of the skipped figures.
+  get summary() {
+    const base = this.parsedResult.summary;
+    const resolved = new Set(this.resolvedRows.map((row) => row.rowNumber));
+    if (resolved.size === 0) return base;
+    const skippedReasonCounts = { ...base.skippedReasonCounts };
+    skippedReasonCounts[AMBIGUOUS_AMOUNT_REASON] -= resolved.size;
+    if (skippedReasonCounts[AMBIGUOUS_AMOUNT_REASON] <= 0) {
+      delete skippedReasonCounts[AMBIGUOUS_AMOUNT_REASON];
+    }
+    const validationCategories = { ...base.validationCategories };
+    validationCategories['ambiguous-amount'] -= resolved.size;
+    if (validationCategories['ambiguous-amount'] <= 0)
+      delete validationCategories['ambiguous-amount'];
+    return {
+      ...base,
+      skippedRows: base.skippedRows - resolved.size,
+      skippedReasonCounts,
+      validationCategories,
+      skippedDetails: base.skippedDetails.filter(
+        (detail) =>
+          ![...resolved].some(
+            (rowNumber) => detail === `Row ${rowNumber}: ${AMBIGUOUS_AMOUNT_REASON}`,
+          ),
+      ),
+    };
   }
 
   get canCommit() {
@@ -58,14 +124,14 @@ export class ImportReview {
     return {
       ready: this.acceptedTransactions.length,
       duplicates: this.analysis.duplicateCount,
-      invalid: this.parsedResult.summary.skippedRows,
-      total: this.parsedResult.summary.totalRows,
+      invalid: this.summary.skippedRows,
+      total: this.summary.totalRows,
     };
   }
 
   get finalSummary() {
     return {
-      ...this.parsedResult.summary,
+      ...this.summary,
       processedRows: this.acceptedTransactions.length,
       duplicateRows: this.analysis.duplicateCount,
       existingDuplicateRows: this.analysis.existingDuplicateCount,
@@ -74,15 +140,26 @@ export class ImportReview {
   }
 
   get rejectedRows() {
-    const invalidRows = (this.parsedResult.rejectedRows || []).map(({ rowNumber, reason }) => ({
-      status: 'Invalid',
-      row: rowNumber,
-      date: '',
-      description: '',
-      amount: '',
-      currency: '',
-      reason,
-    }));
+    const resolved = new Set(this.resolvedRows.map((row) => row.rowNumber));
+    const ambiguousByRow = new Map(this.ambiguousRows.map((row) => [row.rowNumber, row]));
+    const invalidRows = (this.parsedResult.rejectedRows || [])
+      .filter(
+        ({ rowNumber, reason }) => !(reason === AMBIGUOUS_AMOUNT_REASON && resolved.has(rowNumber)),
+      )
+      .map(({ rowNumber, reason }) => {
+        const ambiguous = reason === AMBIGUOUS_AMOUNT_REASON ? ambiguousByRow.get(rowNumber) : null;
+        const sample = ambiguous?.candidates[0].transaction;
+        return {
+          status: ambiguous ? 'Needs decision' : 'Invalid',
+          row: rowNumber,
+          date: sample?.date ?? '',
+          description: sample?.desc ?? '',
+          // The text exactly as it is in the file, so the report can be fixed and re-imported.
+          amount: ambiguous?.rawAmount ?? '',
+          currency: sample?.currency ?? '',
+          reason,
+        };
+      });
 
     const duplicateRows = this.analysis.duplicateTransactions.map(
       ({ transaction, duplicateSource }) => ({

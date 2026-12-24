@@ -117,7 +117,7 @@ export default function ImportWorkspace() {
   const confirmImport = async () => {
     if (!pendingImport?.canCommit || !importBackupReady) return;
     setBusy(true);
-    const { fileName, parsedResult, acceptedTransactions, finalSummary } = pendingImport;
+    const { fileName, acceptedTransactions, finalSummary } = pendingImport;
 
     try {
       const { batchId, backup } = await commitTransactionImport({
@@ -138,7 +138,7 @@ export default function ImportWorkspace() {
       );
 
       try {
-        await recordVendorObservations(parsedResult.vendorObservations);
+        await recordVendorObservations(pendingImport.vendorObservations);
       } catch (error) {
         console.warn(
           'Transactions were added, but vendor observations could not be recorded.',
@@ -472,13 +472,59 @@ export default function ImportWorkspace() {
             </div>
           )}
 
+          {pendingImport.ambiguousRows.length > 0 && (
+            <div className="import-review-details" aria-label="Amounts that need your decision">
+              <strong>
+                <CircleAlert size={14} /> {pendingImport.unresolvedAmbiguousRows.length} amount
+                {pendingImport.unresolvedAmbiguousRows.length === 1 ? '' : 's'} need your decision
+              </strong>
+              <span>
+                The same text can mean two different amounts. Choose the right one for each row.
+                Rows you leave undecided are not imported and stay in the rejected rows report.
+              </span>
+              <ul>
+                {pendingImport.ambiguousRows.map((row) => {
+                  const chosen = pendingImport.decisions[row.rowNumber];
+                  return (
+                    <li key={row.rowNumber}>
+                      <span>
+                        Row {row.rowNumber} · {row.candidates[0].transaction.date} ·{' '}
+                        {row.candidates[0].transaction.desc} · file says “{row.rawAmount}”
+                      </span>
+                      <span role="group" aria-label={`Amount for row ${row.rowNumber}`}>
+                        {row.candidates.map((candidate, index) => (
+                          <button
+                            key={candidate.amount}
+                            type="button"
+                            className={chosen === index ? 'btn btn-primary' : 'btn'}
+                            aria-pressed={chosen === index}
+                            onClick={() =>
+                              setPendingImport(
+                                pendingImport.decide(
+                                  row.rowNumber,
+                                  chosen === index ? null : index,
+                                ),
+                              )
+                            }
+                          >
+                            {candidate.amount} {row.currency || ''}
+                          </button>
+                        ))}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {pendingImport.counts.invalid > 0 && (
             <div className="import-review-details">
               <strong>
                 <CircleAlert size={14} /> Invalid rows will be skipped
               </strong>
               <ul>
-                {Object.entries(pendingImport.parsedResult.summary.skippedReasonCounts).map(
+                {Object.entries(pendingImport.summary.skippedReasonCounts).map(
                   ([reason, count]) => (
                     <li key={reason}>
                       <span>{reason}</span>
